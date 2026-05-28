@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>气压海拔高度换算工具 - PC版</title>
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="一个高精度的PC端气压与海拔高度双向换算工具。支持标准ISA公式、温度修正计算，自动获取本地IP实时海平面气压与气象参数，配合可视化高度直尺动态展示换算结果。">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- Header Section -->
+    <header>
+      <div class="brand-section">
+        <div class="brand-icon">
+          <i data-lucide="compass" style="width: 24px; height: 24px;"></i>
+        </div>
+        <div>
+          <h1>气压海拔高度换算工具</h1>
+        </div>
+      </div>
+      
+      <!-- Real-time Network Badge -->
+      <div id="network-badge" class="network-badge">
+        <i></i> <span id="network-status-text">检测中</span>
+      </div>
+    </header>
+
+    <!-- Main Workspace Dashboard Grid -->
+    <main class="dashboard-grid">
+      
+      <!-- Left Column: Operations and Configurations -->
+      <section class="glass-panel" id="panel-controls">
+        <div class="panel-title">
+          <i data-lucide="sliders"></i> 控制与设置中心
+        </div>
+
+        <!-- Bidirectional Mode Toggle Selector -->
+        <div class="mode-selector">
+          <button type="button" id="mode-p2h" class="mode-btn active">气压 → 海拔高度</button>
+          <button type="button" id="mode-h2p" class="mode-btn">海拔高度 → 气压</button>
+        </div>
+
+        <!-- Unit Configuration Sub-panel -->
+        <div class="inputs-container two-col" style="background: rgba(0,0,0,0.15); padding: 0.75rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.02);">
+          <div class="input-group">
+            <span class="input-label" style="font-size: 0.75rem;"><i data-lucide="settings" style="width: 12px; height: 12px;"></i> 气压单位</span>
+            <select id="unit-pressure" class="styled-input" style="padding: 0.4rem 0.6rem; font-size: 0.85rem; height: 32px;">
+              <option value="hPa">百帕 (hPa / mbar)</option>
+              <option value="mmHg">毫米汞柱 (mmHg)</option>
+              <option value="inHg">英寸汞柱 (inHg)</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <span class="input-label" style="font-size: 0.75rem;"><i data-lucide="settings" style="width: 12px; height: 12px;"></i> 高度单位</span>
+            <select id="unit-altitude" class="styled-input" style="padding: 0.4rem 0.6rem; font-size: 0.85rem; height: 32px;">
+              <option value="m">米 (m)</option>
+              <option value="ft">英尺 (ft)</option>
+            </select>
+          </div>
+          <div class="input-group" style="grid-column: span 2; margin-top: 0.25rem;">
+            <span class="input-label" style="font-size: 0.75rem;"><i data-lucide="settings" style="width: 12px; height: 12px;"></i> 温度单位</span>
+            <select id="unit-temp" class="styled-input" style="padding: 0.4rem 0.6rem; font-size: 0.85rem; height: 32px;">
+              <option value="C">摄氏度 (°C)</option>
+              <option value="F">华氏度 (°F)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active Input Fields Form -->
+        <div class="inputs-container">
+          
+          <!-- Primary Input Field -->
+          <div class="input-group">
+            <div class="input-label-row">
+              <label for="primary-input" id="primary-input-label" class="input-label">
+                <i data-lucide="gauge"></i> 当前大气压
+              </label>
+            </div>
+            <div class="input-wrapper">
+              <input type="text" id="primary-input" class="styled-input" placeholder="输入数值">
+              <span id="primary-input-unit" class="input-unit">hPa</span>
+            </div>
+          </div>
+
+          <!-- Reference Atmospheric Pressure (QNH) Input Field -->
+          <div class="input-group">
+            <div class="input-label-row">
+              <label for="ref-input" id="ref-input-label" class="input-label">
+                <i data-lucide="navigation"></i> 海平面标准气压 (QNH)
+              </label>
+              <!-- Auto-fetch trigger button -->
+              <button type="button" id="btn-fetch" class="input-action-link">
+                <i data-lucide="cloud-download"></i> 从网络获取 <span style="font-size: 0.75rem; color: var(--text-dimmed); margin-left: 2px; font-weight: normal;">(数据源: Open-Meteo)</span>
+              </button>
+            </div>
+            <div class="input-wrapper">
+              <input type="text" id="ref-input" class="styled-input" value="1013.25" placeholder="1013.25">
+              <span id="ref-input-unit" class="input-unit">hPa</span>
+            </div>
+          </div>
+
+          <!-- Dynimc Weather Badge Details (Hidden by default, shown when API fetches success) -->
+          <div id="weather-details-card" class="weather-details-card" style="display: none;">
+            <i data-lucide="cloud-sun" style="width: 24px; height: 24px; color: var(--color-primary);"></i>
+            <div id="weather-details-info" class="weather-details-info"></div>
+          </div>
+
+          <!-- Optional Local Temperature Correction Input Field -->
+          <div class="input-group">
+            <div class="input-label-row">
+              <label for="temp-input" class="input-label">
+                <i data-lucide="thermometer"></i> 环境温度 (可选，用于温度修正)
+              </label>
+            </div>
+            <div class="input-wrapper">
+              <input type="text" id="temp-input" class="styled-input" placeholder="不填默认按 15°C 计算">
+              <span id="temp-input-unit" class="input-unit">°C</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Control Actions Row -->
+        <div class="actions-row">
+          <button type="button" id="btn-reset" class="btn btn-secondary">
+            <i data-lucide="rotate-ccw"></i> 重置清空
+          </button>
+          <button type="button" id="btn-calculate" class="btn btn-primary">
+            <i data-lucide="calculator"></i> 开始换算
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Column: Visualization Gauge & Numerical Display -->
+      <section class="glass-panel" id="panel-output">
+        <div class="panel-title">
+          <i data-lucide="activity"></i> 实时换算与可视化
+        </div>
+
+        <div class="visualizer-container">
+          
+          <!-- Numerical Result Display Cards -->
+          <div class="results-display">
+            <div id="result-box" class="result-card highlight">
+              <div id="result-label" class="result-label">计算得出海拔高度</div>
+              <div class="result-value-container">
+                <span id="result-value" class="result-value">0.00</span>
+                <span id="result-unit" class="result-unit">m</span>
+              </div>
+              <div class="result-subtitle">基于海平面标准气压换算得出</div>
+            </div>
+            
+            <div class="result-card" style="padding: 1rem; background: rgba(255,255,255,0.01);">
+              <span class="result-label" style="font-size:0.75rem;">海平面基准</span>
+              <span style="font-size: 0.9rem; font-weight: 600; color: var(--text-muted); margin-top: 0.25rem;">
+                标准大气压定为 1013.25 hPa (1013.25毫巴)
+              </span>
+            </div>
+          </div>
+
+          <!-- Vertical Altitude Ruler Scale and Indicator -->
+          <div class="ruler-wrapper">
+            <div class="ruler-container">
+              <!-- Visual background cloud layers -->
+              <div class="ruler-bg-effects">
+                <div class="ruler-cloud c1"></div>
+                <div class="ruler-cloud c2"></div>
+                <div class="ruler-cloud c3"></div>
+              </div>
+              
+              <!-- Ruler Scales Ticks -->
+              <div class="ruler-scale">
+                <div class="ruler-tick major" data-label="5000"></div>
+                <div class="ruler-tick" data-label="4000"></div>
+                <div class="ruler-tick major" data-label="3000"></div>
+                <div class="ruler-tick" data-label="2000"></div>
+                <div class="ruler-tick major" data-label="1000"></div>
+                <div class="ruler-tick" data-label="0"></div>
+                <div class="ruler-tick major" data-label="-500"></div>
+              </div>
+              
+              <!-- Interactive Animated Pointer -->
+              <div id="ruler-pointer" class="ruler-pointer">
+                <div class="pointer-arrow"></div>
+                <div class="pointer-bar"></div>
+                <div class="pointer-label-box" id="ruler-pointer-label">0 m</div>
+              </div>
+            </div>
+            <span style="font-size: 0.75rem; color: var(--text-dimmed); font-family: var(--font-mono)">海拔标尺 (米)</span>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Panels: History Log & Physical Formulas -->
+    <section class="secondary-panels">
+      
+      <!-- Left: Historical Conversion Records Panel -->
+      <article class="glass-panel" id="panel-history" style="gap: 1rem;">
+        <div class="history-header-row">
+          <div class="panel-title">
+            <i data-lucide="history"></i> 历史计算记录
+          </div>
+          <button type="button" id="btn-clear-history" class="clear-btn">
+            <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i> 清空
+          </button>
+        </div>
+
+        <div class="history-table-container">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>模式</th>
+                <th>输入值</th>
+                <th>海面标准气压</th>
+                <th>环境温度</th>
+                <th>计算结果</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body">
+              <!-- Rendered dynamically in JS -->
+            </tbody>
+          </table>
+          
+          <!-- Empty State Display -->
+          <div id="history-empty" class="history-empty-state">
+            <i data-lucide="archive" style="width: 32px; height: 32px;"></i>
+            <span>暂无计算记录，您的换算历史会保存在本地。</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Right: Detailed Mathematical Formula Card -->
+      <article class="glass-panel" id="panel-formulas">
+        <div class="panel-title">
+          <i data-lucide="book-open"></i> 大气物理学公式原理解析
+        </div>
+        
+        <div class="explanation-cards">
+          
+          <!-- Standard Formula Card -->
+          <div class="formula-card">
+            <div class="formula-tag">标准 ISA 大气公式</div>
+            <div class="formula-title">国际标准大气高度公式</div>
+            <div class="formula-math-box">
+              H = 44330.8 × [1 - (P / P0)^0.190263]
+            </div>
+            <p class="formula-desc">
+              适用于气温符合国际标准变化（海平面 15°C，每升高千米气温下降 6.5°C）的情况。航空测高仪常以此公式为基准。
+            </p>
+          </div>
+
+          <!-- Temperature Corrected Card -->
+          <div class="formula-card temp-corrected">
+            <div class="formula-tag">温度修正高度公式</div>
+            <div class="formula-title">考虑环境温度的修正计算</div>
+            <div class="formula-math-box">
+              H_adj = H × (T + 273.15) / 288.15
+            </div>
+            <p class="formula-desc">
+              气温变化会大幅改变空气密度。通过输入您实测的站点环境温度 $T$ 进行校正，能有效规避高/低温导致的标准高度计偏差。
+            </p>
+          </div>
+
+        </div>
+      </article>
+
+    </section>
+
+  </div>
+
+  <!-- Lucide Vector Icons Library CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Load Local Application Logic Script -->
+  <script src="app.js"></script>
+</body>
+</html>
